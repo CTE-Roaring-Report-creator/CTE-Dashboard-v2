@@ -188,7 +188,7 @@ function buildPage(dateKey, subDays, curricula, mappings, calendarConfig, persis
 
     // Bullet order:
     //  1. Always: bell work
-    //  2. If bell ringer: the question (italic)
+    //  2. If Bell Work: the question (italic)
     //  3. Standing bullets (auto-prepended)
     //  4. Per-day additional bullets
     //  5. Chair-stacking bullet (Tue/Fri, period 7 only)
@@ -392,7 +392,7 @@ const CSS = `
     color: #1a1a1a;
   }
 
-  /* Bell ringer question — italic */
+  /* Bell Work question — italic */
   .bullet-bell-q { font-style: italic; color: #333; }
 
   /* Standing bullets — slightly indented / muted to visually distinguish */

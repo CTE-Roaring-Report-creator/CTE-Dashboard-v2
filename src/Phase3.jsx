@@ -739,7 +739,7 @@ function DayPopup({ dateKey, dayData, weeklyDayData, subDayData, lesson, unit, p
             </div>
           )}
 
-          {/* Bell ringer */}
+          {/* Bell Work */}
           {getBellRinger(lesson, dayData.dayIndex) && (
             <div style={{
               fontSize: 12, color: D.text1, lineHeight: 1.5,
@@ -747,7 +747,7 @@ function DayPopup({ dateKey, dayData, weeklyDayData, subDayData, lesson, unit, p
               background: D.bg2, border: `1px solid ${D.border1}`,
             }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: D.text2, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 4 }}>
-                🔔 Bell Ringer
+                🔔 Bell Work
               </div>
               {getBellRinger(lesson, dayData.dayIndex)}
             </div>

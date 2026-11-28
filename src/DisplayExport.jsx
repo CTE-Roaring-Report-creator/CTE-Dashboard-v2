@@ -97,7 +97,7 @@ export default function DisplayExport({
         </button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(220px, 1fr) 2.2fr", gap: 0 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(200px, 1fr) minmax(0, 2.2fr)", gap: 0 }}>
         {/* Standing agenda */}
         <div style={{ padding: "14px 18px", borderRight: `1px solid ${D.border0}` }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: D.text2, letterSpacing: "0.06em",
@@ -138,7 +138,7 @@ export default function DisplayExport({
             const entry = built.data.days[dateKey]?.[displayClass.id];
             return (
               <div key={dateKey} style={{
-                display: "grid", gridTemplateColumns: "44px 1fr", gap: 10,
+                display: "grid", gridTemplateColumns: "44px minmax(0, 1fr)", gap: 10,
                 padding: "8px 18px", borderBottom: i < 4 ? `1px solid ${D.border0}` : "none",
               }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: D.text1, paddingTop: 1 }}>{DAY_NAMES[i]}</div>

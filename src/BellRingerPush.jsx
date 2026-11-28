@@ -322,7 +322,7 @@ export default function BellRingerPush({
     ? "No lessons scheduled this week."
     : weekData
         .filter(d => d.type === "lesson")
-        .map(d => `${formatDateLabel(d.date)}\n${d.bellRinger || "[ no bell ringer written yet ]"}`)
+        .map(d => `${formatDateLabel(d.date)}\n${d.bellRinger || "[ no Bell Work question written yet ]"}`)
         .join("\n\n");
 
   const classroomText = (() => {
@@ -344,7 +344,7 @@ export default function BellRingerPush({
       .forEach((u, i) => lines.push(`Classroom ${i + 1}: ${u}`));
     if (lines.length > 2) lines.push("");
     lines.push(`1. Copy last week's form, rename it "${formName}"`);
-    lines.push(`2. Paste the bell ringer questions into the form`);
+    lines.push(`2. Paste the Bell Work questions into the form`);
     lines.push(`3. Set the date picker to show only days up to today`);
     lines.push(`4. Post the week overview to Classroom under topic "${topicLabel}"`);
     lines.push(`5. Attach the form to the Classroom post`);
@@ -353,7 +353,7 @@ export default function BellRingerPush({
 
   const everythingText = [
     `═══ ${courseName} · ${topicLabel} ═══`, "",
-    "── BELL RINGER QUESTIONS ──", formQuestionsText, "",
+    "── BELL WORK QUESTIONS ──", formQuestionsText, "",
     "── CLASSROOM POST ──", classroomText, "",
     "── CHECKLIST ──", checklistText,
   ].join("\n");
@@ -428,19 +428,19 @@ export default function BellRingerPush({
               </span>
               <div style={{ flex: 1 }} />
               <span style={{ fontSize: 11, color: allFilled ? "#22c55e" : daysWithoutQ.length > 0 ? "#f59e0b" : D.text2 }}>
-                {daysWithQ.length}/{instructionalDays.length} bell ringers written
+                {daysWithQ.length}/{instructionalDays.length} Bell Work questions written
               </span>
             </div>
 
             {/* Day grid */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}>
               {weekData.map((day, i) => {
                 const isLast = i === weekData.length - 1;
                 const hasQ = day.type === "lesson" && !!day.bellRinger;
                 const noQ  = day.type === "lesson" && !day.bellRinger;
                 return (
                   <div key={day.date} style={{
-                    padding: "10px 12px",
+                    padding: "10px 12px", minWidth: 0,
                     borderRight: isLast ? "none" : `1px solid ${D.border0}`,
                     borderBottom: `1px solid ${D.border0}`,
                     background: day.type === "ni" ? "#130a0a" : D.bg1,
@@ -464,8 +464,8 @@ export default function BellRingerPush({
                     {day.type === "empty" && <span style={{ fontSize: 11, color: D.text2, fontStyle: "italic" }}>No lesson</span>}
                     {day.type === "lesson" && (
                       day.bellRinger
-                        ? <p style={{ margin: 0, fontSize: 12, color: D.text0, lineHeight: 1.5, flex: 1 }}>{day.bellRinger}</p>
-                        : <p style={{ margin: 0, fontSize: 11, color: "#f59e0b", fontStyle: "italic", flex: 1 }}>Missing — add in Phase 1</p>
+                        ? <p style={{ margin: 0, fontSize: 12, color: D.text0, lineHeight: 1.5, flex: 1, overflowWrap: "anywhere" }}>{day.bellRinger}</p>
+                        : <p style={{ margin: 0, fontSize: 11, color: "#f59e0b", fontStyle: "italic", flex: 1 }}>Missing — click this day in the calendar to add</p>
                     )}
                   </div>
                 );
@@ -495,7 +495,7 @@ export default function BellRingerPush({
               </div>
 
               <CopyBlock
-                title="Bell ringer questions"
+                title="Bell Work questions"
                 hint={`For the form titled "${formName}"`}
                 text={formQuestionsText}
               />

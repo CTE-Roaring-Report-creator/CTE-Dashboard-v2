@@ -18,7 +18,7 @@ import SubPlanModal from "./SubPlanModal";
 import SubPlanPreflightModal from "./SubPlanPreflightModal";
 import BellRingerPush from "./BellRingerPush";
 import DisplayExport from "./DisplayExport";
-import { resolveAgenda, displayClassForCourse, DEFAULT_STANDING_AGENDA, displayObjective, objectiveSource } from "./displayExport";
+import { resolveAgenda, displayClassForCourse, DEFAULT_STANDING_AGENDA, displayObjective } from "./displayExport";
 import { generateSubPlan } from "./generateSubPlan";
 
 // ─── CONSTANTS (mirrors Phase 1 design system) ───────────────────────────────
@@ -428,16 +428,16 @@ function DetailPanel({ dateKey, lesson, unit, dayMeta, weeklyData, onClose, onNo
   const [localBR, setLocalBR] = useState(currentBR);
   const [brDirty, setBrDirty] = useState(false);
 
-  // Objective: the unit's, shown automatically; editable for the odd lesson
+  // Unit objective: what the display shows; editable here or in Edit Unit
   const shownObjective = displayObjective(lesson, unit);
   const [localObjective, setLocalObjective] = useState(shownObjective);
   const [editingObjective, setEditingObjective] = useState(false);
   useEffect(() => {
     setLocalObjective(displayObjective(lesson, unit));
     setEditingObjective(false);
-  }, [lesson?.id, unit?.id]);
-  const finishObjective = (patch) => {
-    if (onObjectiveChange) onObjectiveChange(lesson, unit?.id, patch);
+  }, [lesson?.id, unit?.id, unit?.objective]);
+  const saveObjective = () => {
+    if (onObjectiveChange && unit?.id) onObjectiveChange(unit.id, localObjective.trim());
     setEditingObjective(false);
   };
 
@@ -550,14 +550,14 @@ function DetailPanel({ dateKey, lesson, unit, dayMeta, weeklyData, onClose, onNo
   const handlePost = async () => {
     if (!pushConfig?.scriptUrl) {
       setPushStatus("error");
-      setPushMessage("No Apps Script URL configured — set it up in the Bell Ringer Push ⚙ config.");
+      setPushMessage("No Apps Script URL configured — set it up with the ⚙ in the Weekly Post Pack.");
       setShowPostPanel(true);
       return;
     }
     const classroomIds = (pushConfig.classroomIds || "").split(",").map(s => s.trim()).filter(Boolean);
     if (classroomIds.length === 0) {
       setPushStatus("error");
-      setPushMessage("No Classroom course IDs configured — add them in the Bell Ringer Push ⚙ config.");
+      setPushMessage("No Classroom course IDs configured — add them with the ⚙ in the Weekly Post Pack.");
       setShowPostPanel(true);
       return;
     }
@@ -1087,9 +1087,9 @@ function DetailPanel({ dateKey, lesson, unit, dayMeta, weeklyData, onClose, onNo
 
       {/* What the TV shows today — live preview of unsaved edits too */}
       {(() => {
-        const draftLesson = { ...lesson, ...(editingObjective ? { displayObjective: localObjective } : {}),
+        const draftLesson = { ...lesson,
           agendas: (() => { const a = Array.isArray(lesson?.agendas) ? [...lesson.agendas] : []; while (a.length < dayIndex) a.push(""); a[dayIndex - 1] = localAgenda; return a; })() };
-        const obj = displayObjective(draftLesson, unit);
+        const obj = displayObjective(draftLesson, editingObjective ? { ...unit, objective: localObjective } : unit);
         const steps = resolveAgenda(draftLesson, dayIndex, standingAgenda);
         return (
           <div style={{ padding: "12px 18px", borderBottom: `1px solid ${D.border0}` }}>
@@ -1114,82 +1114,70 @@ function DetailPanel({ dateKey, lesson, unit, dayMeta, weeklyData, onClose, onNo
         );
       })()}
 
-      {/* Objective — the unit's by default; change it for the unit or just this lesson */}
-      {(() => {
-        const source = objectiveSource(lesson, unit);
-        const sourceText = {
-          unit: `Unit objective · ${unit?.title || ""}`,
-          lesson: "This lesson only",
-          fallback: "From the lesson — this unit has no objective yet",
-          none: "",
-        }[source];
-        const changed = localObjective.trim() !== shownObjective;
-        return (
-          <div style={{ padding: "12px 18px", borderBottom: `1px solid ${D.border0}` }}>
-            <div style={{ display: "flex", alignItems: "center", marginBottom: 6, gap: 8 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: D.text2, letterSpacing: "0.06em", textTransform: "uppercase" }}>
-                🎯 Objective
-              </div>
-              <div style={{ fontSize: 11, color: source === "lesson" ? "#f59e0b" : D.text2, flex: 1 }}>{sourceText}</div>
-              {!editingObjective && (
-                <button onClick={() => setEditingObjective(true)}
-                  style={{ background: "none", border: "none", color: D.text2, fontSize: 11, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>
-                  Edit
-                </button>
-              )}
-            </div>
-
-            {editingObjective ? (
-              <>
-                <textarea
-                  autoFocus
-                  value={localObjective}
-                  onChange={e => setLocalObjective(e.target.value)}
-                  style={{ ...inputStyle, minHeight: 56, resize: "vertical", fontSize: 13, lineHeight: 1.5 }}
-                />
-                <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-                  <button onClick={() => finishObjective({ unitObjective: localObjective.trim(), lessonOverride: "" })}
-                    disabled={!localObjective.trim()}
-                    style={{ ...btnStyle, color: pathwayColor, borderColor: `${pathwayColor}60`, fontWeight: 600, fontSize: 12, padding: "5px 12px" }}>
-                    Save for the whole unit
-                  </button>
-                  <button onClick={() => finishObjective({ lessonOverride: localObjective.trim() })}
-                    disabled={!changed || !localObjective.trim()}
-                    style={{ ...btnStyle, fontSize: 12, padding: "5px 12px" }}>
-                    This lesson only
-                  </button>
-                  <button onClick={() => { setLocalObjective(shownObjective); setEditingObjective(false); }}
-                    style={{ ...btnStyle, fontSize: 12, padding: "5px 12px" }}>
-                    Cancel
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div style={{ fontSize: 13, color: shownObjective ? D.text1 : "#f59e0b", lineHeight: 1.5 }}>
-                  {shownObjective || "No objective yet — click Edit to add one for the unit"}
-                </div>
-                {source === "lesson" && (
-                  <button onClick={() => finishObjective({ lessonOverride: "" })}
-                    style={{ background: "none", border: "none", color: pathwayColor, fontSize: 11, cursor: "pointer", fontFamily: "inherit", padding: "6px 0 0" }}>
-                    Go back to the unit objective
-                  </button>
-                )}
-              </>
-            )}
+      {/* Objective — the unit objective is what the display shows */}
+      <div style={{ padding: "12px 18px", borderBottom: `1px solid ${D.border0}` }}>
+        <div style={{ display: "flex", alignItems: "center", marginBottom: 6, gap: 8 }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: D.text2, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+            🎯 Unit objective
           </div>
-        );
-      })()}
+          <div style={{ fontSize: 11, color: D.text2, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {unit?.title}
+          </div>
+          {!editingObjective && unit && (
+            <button onClick={() => setEditingObjective(true)}
+              style={{ background: "none", border: "none", color: D.text2, fontSize: 11, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>
+              Edit
+            </button>
+          )}
+        </div>
 
-      {/* Bell Ringer — editable */}
+        {editingObjective ? (
+          <>
+            <textarea
+              autoFocus
+              value={localObjective}
+              onChange={e => setLocalObjective(e.target.value)}
+              placeholder="What students will be able to do by the end of this unit"
+              style={{ ...inputStyle, minHeight: 56, resize: "vertical", fontSize: 13, lineHeight: 1.5 }}
+            />
+            <div style={{ fontSize: 11, color: D.text2, marginTop: 4 }}>
+              Applies to every lesson in this unit. Same field as Edit Unit in Master Builder.
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <button onClick={saveObjective}
+                disabled={localObjective.trim() === shownObjective}
+                style={{ ...btnStyle, color: pathwayColor, borderColor: `${pathwayColor}60`, fontWeight: 600, fontSize: 12, padding: "5px 12px" }}>
+                Save unit objective
+              </button>
+              <button onClick={() => { setLocalObjective(shownObjective); setEditingObjective(false); }}
+                style={{ ...btnStyle, fontSize: 12, padding: "5px 12px" }}>
+                Cancel
+              </button>
+            </div>
+          </>
+        ) : (
+          <div style={{ fontSize: 13, color: shownObjective ? D.text1 : "#f59e0b", lineHeight: 1.5 }}>
+            {shownObjective || "This unit has no objective yet — click Edit to add one"}
+          </div>
+        )}
+
+        {lesson?.objective && (
+          <div style={{ marginTop: 10, fontSize: 11, color: D.text2, lineHeight: 1.5 }}>
+            <span style={{ fontWeight: 700 }}>Lesson objective (reference, not shown on the TV):</span>{" "}
+            <span style={{ userSelect: "text" }}>{lesson.objective}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Bell Work — editable */}
       <div style={{ padding: "12px 18px", borderBottom: `1px solid ${D.border0}`, background: "#0d2d1a22" }}>
         <div style={{ fontSize: 11, fontWeight: 700, color: "#22c55e", letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 8 }}>
-          🔔 Bell Ringer{(lesson?.estimatedDays || 1) > 1 ? ` — Day ${dayIndex} of ${lesson?.estimatedDays}` : ""}
+          🔔 Bell Work{(lesson?.estimatedDays || 1) > 1 ? ` — Day ${dayIndex} of ${lesson?.estimatedDays}` : ""}
         </div>
         <textarea
           value={localBR}
           onChange={e => { setLocalBR(e.target.value); setBrDirty(true); }}
-          placeholder="Enter bell ringer question for this day…"
+          placeholder="Enter the Bell Work question for this day…"
           style={{
             ...inputStyle, minHeight: 72, resize: "vertical",
             fontSize: 13, lineHeight: 1.55,
@@ -1202,7 +1190,7 @@ function DetailPanel({ dateKey, lesson, unit, dayMeta, weeklyData, onClose, onNo
               onClick={saveBellRinger}
               style={{ ...btnStyle, background: "#22c55e22", color: "#22c55e", borderColor: "#22c55e50", fontWeight: 600, fontSize: 12, padding: "5px 12px" }}
             >
-              Save Bell Ringer
+              Save Bell Work
             </button>
             <button
               onClick={() => { setLocalBR(currentBR); setBrDirty(false); }}
@@ -1607,21 +1595,21 @@ function WeeklyBellRingers({ weekDates, mapping, lessonMap, niSet, pathwayColor 
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", borderBottom: `1px solid ${D.border0}` }}>
         <span style={{ fontSize: 15 }}>🔔</span>
         <span style={{ fontSize: 13, fontWeight: 600, color: D.text0, flex: 1 }}>
-          This Week's Bell Ringers
+          This Week's Bell Work
         </span>
         {!hasAny && (
-          <span style={{ fontSize: 11, color: D.text2, fontStyle: "italic" }}>No bell ringers set — add them in Phase 1</span>
+          <span style={{ fontSize: 11, color: D.text2, fontStyle: "italic" }}>No Bell Work questions yet — click a day to add one</span>
         )}
       </div>
 
       {/* Content — always visible */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 0 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 0 }}>
         {weekBellRingers.map((day, i) => {
           const typeMeta = LESSON_TYPE_META[day.lessonType] || LESSON_TYPE_META.instruction;
           const isLast = i === weekBellRingers.length - 1;
           return (
             <div key={day.date} style={{
-              padding: "12px 14px",
+              padding: "12px 14px", minWidth: 0,
               borderRight: isLast ? "none" : `1px solid ${D.border0}`,
               minHeight: 100,
               display: "flex", flexDirection: "column", gap: 6,
@@ -1648,12 +1636,12 @@ function WeeklyBellRingers({ weekDates, mapping, lessonMap, niSet, pathwayColor 
                     )}
                   </div>
                   {day.bellRinger ? (
-                    <p style={{ margin: 0, fontSize: 13, color: D.text0, lineHeight: 1.55, flex: 1 }}>
+                    <p style={{ margin: 0, fontSize: 13, color: D.text0, lineHeight: 1.55, flex: 1, overflowWrap: "anywhere" }}>
                       {day.bellRinger}
                     </p>
                   ) : (
                     <p style={{ margin: 0, fontSize: 12, color: D.text2, fontStyle: "italic", flex: 1 }}>
-                      No bell ringer set
+                      No Bell Work question yet
                     </p>
                   )}
                 </>
@@ -1663,7 +1651,7 @@ function WeeklyBellRingers({ weekDates, mapping, lessonMap, niSet, pathwayColor 
         })}
       </div>
       <div style={{ padding: "8px 16px", borderTop: `1px solid ${D.border0}`, fontSize: 11, color: D.text2 }}>
-        To add or edit bell ringers, open the lesson in Phase 1 → Master Builder
+        To add or edit a question, click that day in the calendar above
       </div>
     </div>
   );
@@ -1960,20 +1948,14 @@ export default function Phase2({ isActive, calendarVersion, selectedCourse: sele
     } catch (_) {}
   };
 
-  // ── Objective edits from the detail panel. Either the unit objective (all
-  // lessons in the unit) or this lesson's override, in a single update.
-  const handleObjectiveChange = (lesson, unitId, { unitObjective, lessonOverride }) => {
+  // ── Unit objective edit from the detail panel — same field as Edit Unit
+  const handleUnitObjectiveChange = (unitId, objective) => {
     try {
       const curriculum = curricula[selectedCourse];
       if (!curriculum) return;
       const newCurriculum = {
         ...curriculum,
-        units: curriculum.units.map(unit => ({
-          ...unit,
-          ...(unit.id === unitId && unitObjective !== undefined ? { objective: unitObjective } : {}),
-          lessons: unit.lessons.map(l => (l.id !== lesson.id || lessonOverride === undefined) ? l
-            : { ...l, displayObjective: lessonOverride }),
-        })),
+        units: curriculum.units.map(unit => unit.id !== unitId ? unit : { ...unit, objective }),
       };
       const next = { ...curricula, [selectedCourse]: newCurriculum };
       setCurricula(next);
@@ -2459,7 +2441,7 @@ export default function Phase2({ isActive, calendarVersion, selectedCourse: sele
           {hasLessons && calendarConfig && (
             <>
               {/* Day headers */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 10, marginBottom: 8 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 10, marginBottom: 8 }}>
                 {weekDates.map((d, i) => {
                   const isToday = d === today;
                   const isPast = d < today;
@@ -2489,7 +2471,7 @@ export default function Phase2({ isActive, calendarVersion, selectedCourse: sele
               )}
 
               {/* Grid cells */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 10 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 10 }}>
                 {weekDates.map((d) => {
                   const dayData = mapping?.[d];
                   const isToday = d === today;
@@ -2568,7 +2550,7 @@ export default function Phase2({ isActive, calendarVersion, selectedCourse: sele
               <span style={{ fontSize: 11, color: D.text2, marginLeft: 8 }}>Drag to swap · Right-click to adjust pacing · Click for details</span>
               </div>
 
-              {/* Weekly Bell Ringers */}
+              {/* Weekly Bell Work */}
               <WeeklyBellRingers weekDates={weekDates} mapping={mapping} lessonMap={lessonMap} niSet={niSet} pathwayColor={pathwayColor} />
 
               <BellRingerPush
@@ -2611,7 +2593,7 @@ export default function Phase2({ isActive, calendarVersion, selectedCourse: sele
             onNoteChange={handleNoteChange}
             onBellRingerChange={handleBellRingerChange}
             onAgendaChange={handleAgendaChange}
-            onObjectiveChange={handleObjectiveChange}
+            onObjectiveChange={handleUnitObjectiveChange}
             standingAgenda={displaySettings?.agendas?.[displayClassForCourse(selectedCourse)?.id] || DEFAULT_STANDING_AGENDA}
             onInstructionsChange={handleClassroomInstructionsChange}
             onResourcesChange={handleResourcesChange}

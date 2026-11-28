@@ -195,7 +195,7 @@ function CoursePreview({ c, courseId, dateKey, subDayData, calendarConfig, stand
     ? `Period${periods.length > 1 ? "s" : ""} ${periods.join(", ")}`
     : null;
 
-  // Bell ringer from curriculum mapping
+  // Bell Work question from curriculum mapping
   const getBellRingerForCourse = () => {
     // We don't have curricula/mappings here — that's OK, show placeholder if not available
     return null;

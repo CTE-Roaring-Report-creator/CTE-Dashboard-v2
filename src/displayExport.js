@@ -84,21 +84,9 @@ export function resolveAgenda(lesson, dayIndex, standing) {
     .filter(Boolean);
 }
 
-// What the display shows as the objective:
-//   1. this lesson's override, for the occasional lesson that needs it
-//   2. the unit objective, the normal case
-//   3. the lesson's own objective, so nothing is blank before a unit has one
+// The display shows the unit objective. Lesson objectives are reference only.
 export function displayObjective(lesson, unit) {
-  return (lesson?.displayObjective || "").trim()
-    || (unit?.objective || "").trim()
-    || (lesson?.objective || "").trim();
-}
-
-export function objectiveSource(lesson, unit) {
-  if ((lesson?.displayObjective || "").trim()) return "lesson";
-  if ((unit?.objective || "").trim()) return "unit";
-  if ((lesson?.objective || "").trim()) return "fallback";
-  return "none";
+  return (unit?.objective || "").trim();
 }
 
 export function firstSlidesUrl(lesson) {
@@ -161,7 +149,10 @@ export function buildWeekExport({ mondayStr, curricula, mappings, calendarConfig
     for (const dateKey of dates) {
       const entry = buildDayEntry({ dateKey, mapping, lessonIndex, calendarConfig, subDays, standing });
       if (!entry) continue;
-      if (entry.status === "class" && !entry.objective) warnings.push(`${dc.name}, ${dateKey}: no objective`);
+      if (entry.status === "class" && !entry.objective) {
+        const w = `${dc.name}: "${entry.unit}" has no unit objective`;
+        if (!warnings.includes(w)) warnings.push(w);
+      }
       (days[dateKey] ||= {})[dc.id] = entry;
     }
   }

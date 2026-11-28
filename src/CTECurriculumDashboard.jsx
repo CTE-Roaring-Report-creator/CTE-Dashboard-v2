@@ -671,7 +671,7 @@ function LessonEditor({ lesson, onSave, onClose, standards }) {
         </div>
 
         <div>
-          <label style={modalLabelStyle}>Bell Ringers</label>
+          <label style={modalLabelStyle}>Bell Work</label>
           <p style={{ margin: "0 0 10px", fontSize: 12, color: "#5a6380" }}>
             One per day — set in Learning Objective above. Add a check-in question for each day this lesson runs.
           </p>
@@ -701,7 +701,7 @@ function LessonEditor({ lesson, onSave, onClose, standards }) {
                   value={currentVal}
                   onChange={e => updateDay(e.target.value)}
                   style={{ ...modalInputStyle, minHeight: 56, resize: "vertical" }}
-                  placeholder={`Bell ringer for day ${i + 1}...`}
+                  placeholder={`Bell Work question for day ${i + 1}...`}
                 />
               </div>
             );
@@ -845,7 +845,7 @@ function UnitEditor({ unit, onSave, onClose }) {
         <div>
           <label style={modalLabelStyle}>
             Unit Objective
-            <span style={{ fontSize: 11, fontWeight: 400, color: "#5a6380", marginLeft: 8 }}>Shown on the classroom display for every lesson in this unit</span>
+            <span style={{ fontSize: 11, fontWeight: 400, color: "#5a6380", marginLeft: 8 }}>This is what the classroom display shows, every day of the unit</span>
           </label>
           <textarea value={form.objective || ""} onChange={e => update("objective", e.target.value)} style={{ ...modalInputStyle, minHeight: 56, resize: "vertical" }} placeholder="What students will be able to do by the end of this unit" />
         </div>
@@ -925,7 +925,7 @@ function LessonRow({ lesson, index, unitId, onUpdate, onDelete, onDuplicate, onR
             <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: "#2d1a0d", color: "#fb923c", border: "1px solid #6b3a1a" }}>📝 notes</span>
           )}
           {((lesson.bellRingers && lesson.bellRingers.some(b => b)) || lesson.bellRinger) && (
-            <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: "#0d2d1a", color: "#22c55e", border: "1px solid #1a5433" }}>🔔 bell ringer</span>
+            <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 10, background: "#0d2d1a", color: "#22c55e", border: "1px solid #1a5433" }}>🔔 Bell Work</span>
           )}
         </div>
       </div>
