@@ -3,8 +3,9 @@ import {
   Monitor, ChevronLeft, ChevronRight, ChevronDown, Download, Upload, AlertTriangle,
   Check, Plus, Trash2, Copy, Clock,
 } from "lucide-react";
+import QRCode from "qrcode";
 import {
-  loadCalendarConfig, loadMapping, loadSubDays, loadDisplaySettings, saveDisplaySettings,
+  getSyncConfig, loadCalendarConfig, loadMapping, loadSubDays, loadDisplaySettings, saveDisplaySettings,
   loadRoarLinks, saveRoarWeek, loadDaySchedules, saveDaySchedule, saveDaySchedules, onLocalChange,
 } from "./driveStorage";
 import {
@@ -423,6 +424,11 @@ export default function DisplayTab({ isActive, curricula }) {
 
         {/* ── Setup */}
         <div style={{ ...sectionHead, marginTop: 10 }}>Setup · rarely changed</div>
+
+        <Fold id="pair" open={open.pair} onToggle={toggle} title="Pair a display"
+          sub="Connect the classroom iPad or MacBook by scanning a code, instead of typing the token.">
+          <PairPanel />
+        </Fold>
 
         <Fold id="classes" open={open.classes} onToggle={toggle} title="Classes and standing agendas"
           sub="What each class shows: the everyday agenda, pack-up list, reminder strip and slides.">
@@ -903,6 +909,108 @@ function DataEditor({ v, set }) {
       </div>
       <Check2 v={v} set={set} path="showWeek" title="Show the Monday to Friday strip on the class screen" />
       <Check2 v={v} set={set} path="weekDueFri" title="Show “Assignments due” on Fridays" />
+    </>
+  );
+}
+
+// ─── PAIR A DISPLAY ──────────────────────────────────────────────────────────
+// Makes a link to the display with the read-only token after the #. Browsers
+// never send that part of a link to the web host, and the display removes it
+// from the address as soon as it has saved the token. The token typed here is
+// never saved by the dashboard.
+
+const DISPLAY_URL_KEY = "cte-display-url";
+const PAIR_SHOW_MS = 3 * 60 * 1000;
+
+function b64url(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function PairPanel() {
+  const sync = getSyncConfig();
+  const [url, setUrl] = useState(() => { try { return localStorage.getItem(DISPLAY_URL_KEY) || ""; } catch { return ""; } });
+  const [owner, setOwner] = useState(sync?.owner || "");
+  const [repo, setRepo] = useState(sync?.repo || "cte-dashboard-data");
+  const [branch, setBranch] = useState(sync?.branch || "main");
+  const [token, setToken] = useState("");
+  const [qr, setQr] = useState(null);        // { img, link }
+  const [copied, setCopied] = useState(false);
+  const hideTimer = useRef(null);
+
+  useEffect(() => () => clearTimeout(hideTimer.current), []);
+
+  const cleanToken = token.replace(/\s+/g, "");
+  const cleanUrlStr = url.trim().replace(/#.*$/, "");
+  const urlOk = /^(https?|file):\/\/\S+$/i.test(cleanUrlStr);
+  const isWriteToken = !!cleanToken && cleanToken === (sync?.token || "").trim();
+  const ready = urlOk && owner.trim() && repo.trim() && cleanToken.length >= 20 && !isWriteToken;
+
+  const hide = () => { clearTimeout(hideTimer.current); setQr(null); setCopied(false); };
+  const show = async () => {
+    try { localStorage.setItem(DISPLAY_URL_KEY, cleanUrlStr); } catch { /* remembered only as a convenience */ }
+    const payload = b64url(JSON.stringify({ o: owner.trim(), r: repo.trim(), b: branch.trim() || "main", t: cleanToken }));
+    const link = `${cleanUrlStr}#pair=${payload}`;
+    const img = await QRCode.toDataURL(link, { errorCorrectionLevel: "M", margin: 2, width: 360, color: { dark: "#000000", light: "#ffffff" } });
+    setQr({ img, link });
+    clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(hide, PAIR_SHOW_MS);
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(qr.link); setCopied(true); } catch { setCopied(false); }
+  };
+
+  return (
+    <>
+      <div style={{ fontSize: 13, color: D.text1, lineHeight: 1.6 }}>
+        On the iPad, open the Camera, point it at the code, and tap the link. The display opens already connected and loads everything from this tab.
+        A display paired this way can only <em>read</em> your plans.
+      </div>
+      <div style={grid(240)}>
+        <Field title="Display address" hint="Where the display is hosted, e.g. your Netlify site. Remembered on this computer.">
+          <input type="url" value={url} placeholder="https://your-display.netlify.app/" onChange={e => setUrl(e.target.value)}
+            style={{ ...input, borderColor: url && !urlOk ? D.amber : D.border1 }} />
+        </Field>
+        <Field title="Read-only token (not saved)" hint="The fine-grained token with Contents: Read-only for your data repository.">
+          <input type="password" value={token} autoComplete="off" placeholder="github_pat_…" onChange={e => { setToken(e.target.value); hide(); }}
+            style={{ ...input, borderColor: isWriteToken ? D.red : D.border1 }} />
+        </Field>
+      </div>
+      <details>
+        <summary style={{ cursor: "pointer", fontSize: 12, color: D.text1 }}>Repository {owner ? `(${owner}/${repo})` : ""}</summary>
+        <div style={{ ...grid(180), marginTop: 10 }}>
+          <Field title="GitHub username"><input value={owner} onChange={e => { setOwner(e.target.value); hide(); }} style={input} /></Field>
+          <Field title="Data repository"><input value={repo} onChange={e => { setRepo(e.target.value); hide(); }} style={input} /></Field>
+          <Field title="Branch"><input value={branch} onChange={e => { setBranch(e.target.value); hide(); }} style={input} /></Field>
+        </div>
+      </details>
+      {isWriteToken && (
+        <div style={{ fontSize: 12, color: D.red, lineHeight: 1.5 }}>
+          That’s this dashboard’s own token, which can change your data. Use the separate read-only token for displays.
+        </div>
+      )}
+      {!qr ? (
+        <div>
+          <button type="button" style={{ ...btnPrimary, opacity: ready ? 1 : 0.5, cursor: ready ? "pointer" : "not-allowed" }}
+            disabled={!ready} onClick={show}>Show pairing code</button>
+        </div>
+      ) : (
+        <div style={{ display: "flex", gap: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
+          <img src={qr.img} alt="Pairing code for the classroom display" width={240} height={240}
+            style={{ borderRadius: 10, background: "white", imageRendering: "pixelated" }} />
+          <div style={{ flex: 1, minWidth: 220, display: "flex", flexDirection: "column", gap: 10, fontSize: 13, color: D.text1, lineHeight: 1.6 }}>
+            <div style={{ color: D.amber, fontWeight: 600 }}>This code contains the read-only token. Anyone who scans or photographs it can read your plans.</div>
+            <div>It hides itself in 3 minutes. Pair each device, then hide it.</div>
+            <div>For a MacBook, copy the link and open it in the browser there.</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" style={btn} onClick={copy}><Copy size={13} /> {copied ? "Copied" : "Copy pairing link"}</button>
+              <button type="button" style={btnPrimary} onClick={hide}>Hide code</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
