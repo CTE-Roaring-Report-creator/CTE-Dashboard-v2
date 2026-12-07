@@ -31,6 +31,8 @@ export const ALL_KEYS = [
   'calendar-config',
   'sub-days',
   'display-settings',
+  'display-roar',
+  'day-schedules',
   ...COURSE_IDS.flatMap(id => [
     `curriculum-${id}`,
     `weekly-data-${id}`,
@@ -45,6 +47,9 @@ export const ALL_KEYS = [
 // device. These get a union merge instead (see mergeValues).
 const UNION_MERGE = new Set([
   'sub-days',
+  'display-roar',      // cleared weeks are kept as empty links, not deleted, so they merge cleanly
+  'day-schedules',     // cleared days are kept as 'auto', not deleted
+
   ...COURSE_IDS.map(id => `weekly-data-${id}`),
 ]);
 
@@ -640,13 +645,63 @@ export async function saveSubDays(data) {
 }
 
 // ─── CLASSROOM DISPLAY ────────────────────────────────────────────────────────
-// Standing agenda per display class: { agendas: { 'intro-tech': [...], ... } }
+// display-settings: {
+//   agendas: { 'intro-tech': [...], ... },   standing agenda per display class
+//   display: { schedules, classes, alerts… } everything the display used to keep
+//                                            in its own settings (see displayDefaults.js)
+// }
+// display-roar:  { 'YYYY-MM-DD' (Monday): { 1: url, …, 5: url } }
+// day-schedules: { 'YYYY-MM-DD': 'regular' | 'early' | 'assembly' | 'off' | 'auto' }
 
 export async function loadDisplaySettings() {
   return (await readFile('display-settings')) || { agendas: {} };
 }
 export async function saveDisplaySettings(data) {
   return writeFile('display-settings', data);
+}
+
+export async function loadRoarLinks() {
+  return (await readFile('display-roar')) || {};
+}
+// Read-modify-write so two screens editing different weeks can't overwrite each other.
+export async function saveRoarWeek(mondayStr, links) {
+  const all = (await readFile('display-roar')) || {};
+  const clean = {};
+  for (const d of [1, 2, 3, 4, 5]) clean[d] = String(links?.[d] || '').replace(/\s+/g, '');
+  const next = { ...all, [mondayStr]: clean };
+  await writeFile('display-roar', next);
+  return next;
+}
+
+export async function loadDaySchedules() {
+  return (await readFile('day-schedules')) || {};
+}
+// 'auto' clears a day (kept as a value rather than deleted so the merge can't bring it back).
+export async function saveDaySchedule(dateKey, type) {
+  const all = (await readFile('day-schedules')) || {};
+  const next = { ...all, [dateKey]: type || 'auto' };
+  await writeFile('day-schedules', next);
+  emitLocalChange('day-schedules');
+  return next;
+}
+export async function saveDaySchedules(map) {
+  const all = (await readFile('day-schedules')) || {};
+  const next = { ...all, ...map };
+  await writeFile('day-schedules', next);
+  emitLocalChange('day-schedules');
+  return next;
+}
+
+// Same-device change notices, so a screen that is already open re-reads.
+const localListeners = new Set();
+export function onLocalChange(cb) {
+  localListeners.add(cb);
+  return () => localListeners.delete(cb);
+}
+function emitLocalChange(key) {
+  localListeners.forEach(cb => {
+    try { cb(key); } catch (err) { console.error('[Storage] change listener failed:', err); }
+  });
 }
 
 export async function loadPushConfig(courseId) {

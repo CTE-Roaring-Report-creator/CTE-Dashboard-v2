@@ -1,10 +1,12 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, createContext, useContext } from "react";
 import {
   loadWeeklyData, saveWeeklyData,
   loadCalendarConfig, saveCalendarConfig,
   loadMapping, saveMapping,
   loadSubDays, saveSubDays,
+  loadDaySchedules, saveDaySchedule, loadDisplaySettings, onLocalChange,
 } from './driveStorage';
+import { scheduleFor, SCHEDULE_NAMES } from './displayDefaults';
 import {
   ChevronLeft, ChevronRight, Calendar, Clock, BookOpen,
   X, Check, AlertTriangle, Settings,
@@ -275,9 +277,42 @@ function getPathwayColor(courseId) {
   return "#7c22d4";
 }
 
+// ─── DAY BELL SCHEDULE (shared with the classroom display) ──────────────────
+// Every right-click menu on a school day ends with a Bell schedule row.
+
+const DayScheduleCtx = createContext(null);
+
+function ScheduleRow({ dateKey, onDone }) {
+  const ctx = useContext(DayScheduleCtx);
+  if (!ctx || !dateKey) return null;
+  const cur = ctx.get(dateKey);
+  const options = [["auto", `Usual (${SCHEDULE_NAMES[cur.autoKey]})`], ["early", "Min Day"], ["assembly", "Assembly"], ["regular", "Regular"]];
+  const selected = cur.manual ? cur.key : "auto";
+  return (
+    <div style={{ borderTop: `1px solid ${D.border1}`, padding: "8px 12px 10px" }}>
+      <div style={{ fontSize: 10, fontWeight: 700, color: D.text2, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 6 }}>
+        Bell schedule
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+        {options.filter(([k]) => k !== "regular" || cur.autoKey !== "regular").map(([k, text]) => (
+          <button key={k} type="button"
+            onClick={() => { ctx.set(dateKey, k); onDone(); }}
+            style={{
+              padding: "4px 9px", borderRadius: 6, fontSize: 12, cursor: "pointer", fontFamily: "inherit",
+              border: `1.5px solid ${selected === k ? "#1a56c4" : D.border1}`,
+              background: selected === k ? "#1a56c4" : D.bg2, color: selected === k ? "white" : D.text1,
+            }}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ─── CONTEXT MENU COMPONENT ──────────────────────────────────────────────────
 
-function ContextMenuWrapper({ x, y, onClose, children }) {
+function ContextMenuWrapper({ x, y, onClose, children, dateKey }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -311,6 +346,7 @@ function ContextMenuWrapper({ x, y, onClose, children }) {
       minWidth: 190, overflow: "hidden",
     }}>
       {children}
+      <ScheduleRow dateKey={dateKey} onDone={onClose} />
     </div>
   );
 }
@@ -358,7 +394,7 @@ function LessonContextMenu({ x, y, dateKey, dayMeta, isSubDay, onAddDay, onRemov
   };
 
   return (
-    <ContextMenuWrapper x={x} y={y} onClose={onClose}>
+    <ContextMenuWrapper x={x} y={y} onClose={onClose} dateKey={dateKey}>
       <div style={{ padding: "8px 12px 6px", fontSize: 11, color: D.text2, letterSpacing: "0.06em", textTransform: "uppercase" }}>
         {dayMeta?.totalDays > 1 ? `Day ${dayMeta.dayIndex} of ${dayMeta.totalDays}` : "Lesson Day"}
       </div>
@@ -492,7 +528,7 @@ function BlockContextMenu({ x, y, dateKey, currentLabel, onRemoveBlock, onEditBl
   const [label, setLabel] = useState(currentLabel || "");
 
   return (
-    <ContextMenuWrapper x={x} y={y} onClose={onClose}>
+    <ContextMenuWrapper x={x} y={y} onClose={onClose} dateKey={dateKey}>
       <div style={{ padding: "8px 12px 6px", fontSize: 11, color: D.text2, letterSpacing: "0.06em", textTransform: "uppercase" }}>
         Blocked Day
       </div>
@@ -531,7 +567,7 @@ function SubDayContextMenu({ x, y, dateKey, currentNote, onUnmark, onEditNote, o
   const [note, setNote] = useState(currentNote || "");
 
   return (
-    <ContextMenuWrapper x={x} y={y} onClose={onClose}>
+    <ContextMenuWrapper x={x} y={y} onClose={onClose} dateKey={dateKey}>
       <div style={{ padding: "8px 12px 6px", fontSize: 11, color: D.text2, letterSpacing: "0.06em", textTransform: "uppercase" }}>
         Sub Day
       </div>
@@ -571,7 +607,7 @@ function EmptyDayContextMenu({ x, y, dateKey, onRemoveDayPull, onInsertBlankDay,
   const [showBlockInput, setShowBlockInput] = useState(false);
 
   return (
-    <ContextMenuWrapper x={x} y={y} onClose={onClose}>
+    <ContextMenuWrapper x={x} y={y} onClose={onClose} dateKey={dateKey}>
       <div style={{ padding: "8px 12px 6px", fontSize: 11, color: D.text2, letterSpacing: "0.06em", textTransform: "uppercase" }}>
         Empty Day
       </div>
@@ -785,7 +821,7 @@ function DayPopup({ dateKey, dayData, weeklyDayData, subDayData, lesson, unit, p
 function DayCell({
   dateKey, dayData, weeklyDayData, isSubDay, lesson, unit, isToday, isThisMonth,
   isNonInstructional, pathwayColor, dragSource, onContextMenu,
-  onDragStart, onDrop, onDragEnd, onClick,
+  onDragStart, onDrop, onDragEnd, onClick, scheduleBadge,
 }) {
   const [isDragOver, setIsDragOver] = useState(false);
   const isBlock = dayData?.type === "block";
@@ -854,6 +890,13 @@ function DayCell({
             borderRadius: 10, background: pathwayColor, color: "white",
             verticalAlign: "middle",
           }}>TODAY</span>
+        )}
+        {scheduleBadge && !isNonInstructional && (
+          <span title="Bell schedule for this day" style={{
+            marginLeft: 4, fontSize: 9, fontWeight: 700, padding: "1px 5px",
+            borderRadius: 10, border: "1px solid #6ea0ff88", color: "#9cc0ff",
+            verticalAlign: "middle", letterSpacing: "0.03em", textTransform: "uppercase",
+          }}>{scheduleBadge}</span>
         )}
       </div>
 
@@ -2118,6 +2161,34 @@ export default function Phase3({ isActive, selectedCourse: selectedCourseProp, c
   const [dragActionModal, setDragActionModal] = useState(null); // { draggedLesson, targetDateKey, targetMeta, targetLesson, isLibraryDrag, overflowWarning, pendingDragSource, pendingLibraryDrag }
   const [deleteConfirm, setDeleteConfirm] = useState(null); // { dateKey, title, dayCount }
   const [subDays, setSubDays] = useState({});
+  const [daySchedules, setDaySchedules] = useState({});
+  const [displayBlock, setDisplayBlock] = useState(null);
+
+  // Bell schedule per day (Regular, Min Day, Assembly), shared with the classroom display.
+  useEffect(() => {
+    if (!isActive) return;
+    loadDaySchedules().then(s => setDaySchedules(s || {}));
+    loadDisplaySettings().then(ds => setDisplayBlock(ds?.display || null));
+  }, [isActive]);
+  useEffect(() => onLocalChange(key => {
+    if (key === "day-schedules") loadDaySchedules().then(s => setDaySchedules(s || {}));
+  }), []);
+  const scheduleCtx = {
+    get: (dk) => {
+      const cur = scheduleFor(dk, daySchedules, displayBlock);
+      const auto = scheduleFor(dk, {}, displayBlock);
+      return { ...cur, autoKey: auto.key };
+    },
+    set: (dk, type) => {
+      setDaySchedules(prev => ({ ...prev, [dk]: type }));
+      saveDaySchedule(dk, type);
+    },
+  };
+  // Only days set by hand get a badge; the weekly Min Day isn't marked on every Wednesday.
+  const scheduleBadgeFor = (dk) => {
+    const cur = scheduleFor(dk, daySchedules, displayBlock);
+    return cur.manual && cur.key !== "off" ? SCHEDULE_NAMES[cur.key] : null;
+  };
 
   // ── Derived data
   const pathwayColor = getPathwayColor(selectedCourse);
@@ -3104,6 +3175,7 @@ export default function Phase3({ isActive, selectedCourse: selectedCourseProp, c
   const lessonCount = instructionalInMonth.filter(d => mapping?.[d]?.type === "lesson").length;
 
   return (
+    <DayScheduleCtx.Provider value={scheduleCtx}>
     <div style={{ fontFamily: "inherit", background: D.bg0, minHeight: "100vh", width: "100%", display: "flex", flexDirection: "column" }}>
       {/* ── Calendar Setup Modal */}
       {calendarSetupModal}
@@ -3459,6 +3531,7 @@ export default function Phase3({ isActive, selectedCourse: selectedCourseProp, c
                     dayData={dayData}
                     weeklyDayData={weeklyDayData}
                     isSubDay={!!subDays[dateKey]}
+                    scheduleBadge={scheduleBadgeFor(dateKey)}
                     lesson={lesson}
                     unit={unit}
                     isToday={isToday}
@@ -3517,5 +3590,6 @@ export default function Phase3({ isActive, selectedCourse: selectedCourseProp, c
         <span style={{ fontSize: 12, color: D.text2 }}>{course?.name} · {course?.pathway?.shortName}</span>
       </div>
     </div>
+    </DayScheduleCtx.Provider>
   );
 }

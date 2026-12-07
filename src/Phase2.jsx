@@ -6,7 +6,7 @@ import {
   loadSubDays, saveSubDays,
   loadPushConfig,
   loadClassroomLog, saveClassroomLog,
-  loadDisplaySettings, saveDisplaySettings,
+  loadDisplaySettings,
 } from './driveStorage';
 import {
   ChevronLeft, ChevronRight, Calendar, Clock, BookOpen,
@@ -17,7 +17,6 @@ import {
 import SubPlanModal from "./SubPlanModal";
 import SubPlanPreflightModal from "./SubPlanPreflightModal";
 import BellRingerPush from "./BellRingerPush";
-import DisplayExport from "./DisplayExport";
 import { resolveAgenda, displayClassForCourse, DEFAULT_STANDING_AGENDA, displayObjective } from "./displayExport";
 import { generateSubPlan } from "./generateSubPlan";
 
@@ -1659,7 +1658,7 @@ function WeeklyBellRingers({ weekDates, mapping, lessonMap, niSet, pathwayColor 
 
 // ─── MAIN PHASE 2 COMPONENT ──────────────────────────────────────────────────
 
-export default function Phase2({ isActive, calendarVersion, selectedCourse: selectedCourseProp, onCourseChange, focusedWeek, onWeekFocused, curricula: curriculaProp = {}, onCurriculaChange, driveReady }) {
+export default function Phase2({ isActive, calendarVersion, selectedCourse: selectedCourseProp, onCourseChange, onOpenDisplay, focusedWeek, onWeekFocused, curricula: curriculaProp = {}, onCurriculaChange, driveReady }) {
   const [selectedCourse, setSelectedCourse] = useState(selectedCourseProp || "intro-tech");
   const [curricula, setCurricula] = useState(curriculaProp);
   const [weeklyDataMap, setWeeklyDataMap] = useState({});
@@ -1961,11 +1960,6 @@ export default function Phase2({ isActive, calendarVersion, selectedCourse: sele
       setCurricula(next);
       if (onCurriculaChange) onCurriculaChange(next);
     } catch (_) {}
-  };
-
-  const handleDisplaySettingsChange = (next) => {
-    setDisplaySettings(next);
-    saveDisplaySettings(next);
   };
 
   // ── Bell ringer inline edit — writes back to Drive via onCurriculaChange
@@ -2566,17 +2560,23 @@ export default function Phase2({ isActive, calendarVersion, selectedCourse: sele
                 driveReady={driveReady}
               />
 
-              <DisplayExport
-                selectedCourse={selectedCourse}
-                mondayStr={currentMonday}
-                curricula={curricula}
-                mappings={mappings}
-                calendarConfig={calendarConfig}
-                subDays={subDays}
-                displaySettings={displaySettings}
-                onDisplaySettingsChange={handleDisplaySettingsChange}
-                pathwayColor={pathwayColor}
-              />
+              {/* The Classroom Display panel moved to its own tab */}
+              <div style={{
+                marginTop: 20, padding: "12px 18px", borderRadius: 12,
+                border: "1.5px solid #2a3050", background: "#161b27",
+                display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap",
+              }}>
+                <div style={{ flex: 1, minWidth: 220, fontSize: 13, color: "#9ca3b8", lineHeight: 1.5 }}>
+                  <strong style={{ color: "#f0ede8" }}>📺 Classroom Display</strong> — Daily Roar links, standing agendas
+                  and what the TV shows this week now live in the Display tab.
+                </div>
+                {onOpenDisplay && (
+                  <button onClick={onOpenDisplay} style={{
+                    padding: "7px 14px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer",
+                    border: `1.5px solid ${pathwayColor}`, background: pathwayColor, color: "white", fontFamily: "inherit",
+                  }}>Open Display tab</button>
+                )}
+              </div>
             </>
           )}
         </div>
