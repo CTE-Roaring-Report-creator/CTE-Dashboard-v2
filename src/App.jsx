@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import Phase1 from "./CTECurriculumDashboard";
 import Phase2 from "./Phase2";
 import Phase3 from "./Phase3.jsx";
+import DisplayTab from "./DisplayTab";
 import SyncPanel from "./SyncPanel";
 import { initStorage, saveCurriculum, onExternalChange, hasPendingWrites, reloadApp } from './driveStorage';
 
@@ -9,6 +10,7 @@ const PHASES = [
   { id: 1, label: "📚 Master Builder",   sub: "Phase 1" },
   { id: 2, label: "📅 Weekly Dashboard", sub: "Phase 2" },
   { id: 3, label: "🗓 Monthly Calendar", sub: "Phase 3" },
+  { id: 4, label: "📺 Display",          sub: "Classroom display" },
 ];
 
 function loadSettingsSync() {
@@ -189,6 +191,7 @@ export default function App() {
           driveReady={storageReady}
           onCurriculaChange={handleCurriculaChange}
           onCourseChange={handleCourseChange}
+          onOpenDisplay={() => setPhase(4)}
           focusedWeek={focusedWeekRef.current}
           onWeekFocused={() => { focusedWeekRef.current = null; }}
         />
@@ -204,6 +207,9 @@ export default function App() {
           onGoToWeek={handleGoToWeek}
           onGoToLesson={handleGoToLesson}
         />
+      </div>
+      <div style={{ display: phase === 4 ? "block" : "none" }}>
+        <DisplayTab isActive={phase === 4} curricula={curricula} />
       </div>
 
       {/* Floating phase switcher */}
@@ -221,7 +227,7 @@ export default function App() {
             border: "none", cursor: "pointer", fontFamily: "inherit",
             background: phase === p.id ? "#1a56c4" : "transparent",
             color: phase === p.id ? "white" : "#5a6380",
-            transition: "all 0.15s",
+            transition: "all 0.15s", whiteSpace: "nowrap",
           }}>
             {p.label}
           </button>
